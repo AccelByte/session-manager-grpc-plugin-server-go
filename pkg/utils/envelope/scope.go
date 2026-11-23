@@ -10,12 +10,12 @@ import (
 	"log/slog"
 	"time"
 
-	"accelbyte.net/session-manager-grpc-plugin-server-go/pkg/constants"
-	"github.com/AccelByte/go-restful-plugins/v3/pkg/trace"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	oteltrace "go.opentelemetry.io/otel/trace"
+
+	"accelbyte.net/session-manager-grpc-plugin-server-go/pkg/constants"
 )
 
 const (
@@ -64,10 +64,6 @@ func NewRootScope(rootCtx context.Context, name string, abTraceID string) *Scope
 			slog.String(gitHashField, constants.GIT_HASH),
 			slog.String(roleSeedingVersionField, constants.ROLE_SEEDING_VERSION),
 		),
-	}
-
-	if abTraceID != "" {
-		scope.TraceTag(trace.TraceIDKey, abTraceID)
 	}
 
 	return scope
