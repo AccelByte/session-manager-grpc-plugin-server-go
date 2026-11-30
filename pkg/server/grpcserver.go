@@ -6,9 +6,11 @@ package server
 
 import (
 	"context"
-	"log"
+	"log/slog"
 
+	"accelbyte.net/session-manager-grpc-plugin-server-go/pkg/observability"
 	sessionmanager "accelbyte.net/session-manager-grpc-plugin-server-go/pkg/pb"
+	"go.opentelemetry.io/otel/attribute"
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/structpb"
 )
@@ -18,8 +20,7 @@ type SessionManager struct {
 }
 
 func (s *SessionManager) OnSessionCreated(ctx context.Context, request *sessionmanager.SessionCreatedRequest) (*sessionmanager.SessionResponse, error) {
-	log.Println("got message from OnSessionCreated")
-	log.Println("game session", request.GetSession())
+	logSession(ctx, "game session created", request.GetSession().GetSession())
 	session := request.GetSession()
 	if session.Session.Attributes == nil {
 		session.Session.Attributes = &structpb.Struct{}
@@ -34,21 +35,17 @@ func (s *SessionManager) OnSessionCreated(ctx context.Context, request *sessionm
 }
 
 func (s *SessionManager) OnSessionUpdated(ctx context.Context, request *sessionmanager.SessionUpdatedRequest) (*emptypb.Empty, error) {
-	log.Println("got message from OnSessionUpdated")
-	log.Println("old game Session:", request.GetSessionOld())
-	log.Println("new game Session:", request.GetSessionNew())
+	logSession(ctx, "game session updated", request.GetSessionNew().GetSession())
 	return &emptypb.Empty{}, nil
 }
 
 func (s *SessionManager) OnSessionDeleted(ctx context.Context, request *sessionmanager.SessionDeletedRequest) (*emptypb.Empty, error) {
-	log.Println("got message from OnSessionDeleted")
-	log.Println("session deleted", request.GetSession())
+	logSession(ctx, "game session deleted", request.GetSession().GetSession())
 	return &emptypb.Empty{}, nil
 }
 
 func (s *SessionManager) OnPartyCreated(ctx context.Context, request *sessionmanager.PartyCreatedRequest) (*sessionmanager.PartyResponse, error) {
-	log.Println("got message from OnPartyCreated")
-	log.Println("party session", request.GetSession())
+	logSession(ctx, "party session created", request.GetSession().GetSession())
 	session := request.GetSession()
 	if session.Session.Attributes == nil {
 		session.Session.Attributes = &structpb.Struct{}
@@ -63,14 +60,29 @@ func (s *SessionManager) OnPartyCreated(ctx context.Context, request *sessionman
 }
 
 func (s *SessionManager) OnPartyUpdated(ctx context.Context, request *sessionmanager.PartyUpdatedRequest) (*emptypb.Empty, error) {
-	log.Println("got message from OnPartyUpdated")
-	log.Println("old party session", request.GetSessionOld())
-	log.Println("new party session", request.GetSessionNew())
+	logSession(ctx, "party session updated", request.GetSessionNew().GetSession())
 	return &emptypb.Empty{}, nil
 }
 
 func (s *SessionManager) OnPartyDeleted(ctx context.Context, request *sessionmanager.PartyDeletedRequest) (*emptypb.Empty, error) {
-	log.Println("got message from OnPartyDeleted")
-	log.Println("party session deleted", request.GetSession())
+	logSession(ctx, "party session deleted", request.GetSession().GetSession())
 	return &emptypb.Empty{}, nil
+}
+
+// logSession tags the gRPC SERVER span with the session's identity and logs one line for it.
+//
+// Only the ID, namespace and member count are recorded. The full session is never logged: it carries
+// the game session secret, member user IDs and free-form attributes.
+func logSession(ctx context.Context, msg string, session *sessionmanager.BaseSession) {
+	observability.SpanFromContext(ctx).SetAttributes(
+		attribute.String(observability.AttrAGSNamespace, session.GetNamespace()),
+		attribute.String(observability.AttrAGSSessionID, session.GetId()),
+		attribute.Int(observability.AttrSessionMemberCount, len(session.GetMembers())),
+	)
+
+	observability.LoggerFromContext(ctx).InfoContext(ctx, msg,
+		slog.String(observability.AttrAGSNamespace, session.GetNamespace()),
+		slog.String(observability.AttrAGSSessionID, session.GetId()),
+		slog.Int(observability.AttrSessionMemberCount, len(session.GetMembers())),
+	)
 }
