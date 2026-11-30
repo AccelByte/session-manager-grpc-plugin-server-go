@@ -41,7 +41,8 @@ const (
 	AttrExtendAppType   = "extend.app.type"
 	AttrExtendOperation = "extend.operation"
 
-	// App domain keys go here, e.g. AttrFooID = "extend.foo.id". Add each to Registry below.
+	// AttrSessionMemberCount is the number of members in the game or party session being handled.
+	AttrSessionMemberCount = "extend.session.member_count"
 )
 
 // App type values for AttrExtendAppType.
@@ -69,6 +70,7 @@ var Registry = []string{
 
 	AttrExtendAppType,
 	AttrExtendOperation,
+	AttrSessionMemberCount,
 }
 
 // ReservedPlatformLabels are injected by the Extend platform. An app that sets one has it
