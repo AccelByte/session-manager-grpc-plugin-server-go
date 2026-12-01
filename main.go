@@ -22,6 +22,7 @@ import (
 	"accelbyte.net/session-manager-grpc-plugin-server-go/pkg/observability"
 	"accelbyte.net/session-manager-grpc-plugin-server-go/pkg/server"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
+	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters"
 
 	registered_v1 "accelbyte.net/session-manager-grpc-plugin-server-go/pkg/pb"
 	"github.com/AccelByte/accelbyte-go-sdk/services-api/pkg/factory"
@@ -129,7 +130,12 @@ func main() {
 	}
 
 	gRPCServer := grpc.NewServer(
-		grpc.StatsHandler(otelgrpc.NewServerHandler()),
+		// Health checks and reflection are not traced: infrastructure and tools call them constantly,
+		// and they say nothing about the requests the app serves.
+		grpc.StatsHandler(otelgrpc.NewServerHandler(otelgrpc.WithFilter(filters.None(
+			filters.HealthCheck(),
+			filters.ServicePrefix("grpc.reflection."),
+		)))),
 		grpc.ChainUnaryInterceptor(unaryServerInterceptors...),
 		grpc.ChainStreamInterceptor(streamServerInterceptors...),
 	)
